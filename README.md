@@ -131,7 +131,7 @@ The same checks are available as finished, explained PDF reports on [onomark.com
 - Trademark API: https://onomark.com/developers/trademark-api/
 - VAT validation API: https://onomark.com/developers/vat-validation-api/
 - Terms: https://onomark.com/terms/ · Privacy: https://onomark.com/privacy/
-- Contact: info@beingeniis.com
+- Contact: support@onomark.com
 
 <p align="center">
   <img src="assets/isotipo-color.png" alt="ONOMARK monocle" width="72"><br>
