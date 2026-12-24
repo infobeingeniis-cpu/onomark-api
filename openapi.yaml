@@ -2,10 +2,13 @@ openapi: 3.1.0
 info:
   title: ONOMARK API
   version: "1.0.0"
-  summary: Trademark answers for the US & Canada, EU validations, and register data for the UK, Colombia and Peru.
+  summary: Trademark answers for nine registers (US & EU live; Canada, Singapore, Brazil, Chile, Colombia, Peru and Ecuador from ONOMARK's own register databases), EU validations, and register data for the UK, Colombia and Peru.
   description: |
-    One API for two jobs: trademark answers per query for the United States and
-    Canada (verdict, matches and a plain-language risk explanation — answers
+    One API for two jobs: trademark answers per query across nine registers —
+    the United States and the European Union queried live, plus Canada,
+    Singapore, Brazil, Chile, Colombia, Peru and Ecuador answered from
+    ONOMARK's own register databases, each with its coverage stated per
+    country (verdict, matches and a plain-language risk explanation — answers
     only, never raw register data), and European validations (VAT with
     consultation number, IBAN structure, email format and mail-server checks,
     and an SME combined check). The same gateway also serves the house's
@@ -285,10 +288,15 @@ paths:
     post:
       tags: [Trademarks]
       operationId: searchTrademarks
-      summary: Trademark answers for the US & Canada (100 → 50 credits by monthly volume)
+      summary: Trademark answers for nine registers — US, EU, CA, SG, BR, CL, CO, PE, EC (100 → 50 credits by monthly volume)
       description: |
-        Send a name and receive a verdict, up to 10 matching live trademarks
-        sorted by similarity, and a plain-language explanation of the risk.
+        Send a name and receive a verdict, up to 10 matching trademarks per
+        register sorted by similarity, and a plain-language explanation of
+        the risk. The response groups matches by country and carries a
+        per-country coverage note (live / complete / partial / degraded):
+        a register that could not be verified is reported as unverified and
+        never as clear. Countries without coverage are rejected before
+        charging with market_not_covered.
         Answers per query only — the underlying register data is never
         returned in bulk, and results are capped per call.
 
@@ -312,9 +320,9 @@ paths:
                   type: array
                   items:
                     type: string
-                    enum: [US, CA]
+                    enum: [US, EU, CA, SG, BR, CL, CO, PE, EC]
                   default: [US, CA]
-                  description: Registers to search. Defaults to both.
+                  description: Registers to search (US and EU are queried live; CA, SG, BR, CL, CO, PE and EC are answered from ONOMARK's own register databases). Defaults to US and CA.
                 limit:
                   type: integer
                   minimum: 1
@@ -365,13 +373,18 @@ paths:
     post:
       tags: [Trademarks]
       operationId: checkTrademarks
-      summary: Alias of /v1/trademarks/search — trademark answers for the US & Canada (100 → 50 credits by monthly volume)
+      summary: Alias of /v1/trademarks/search — trademark answers for nine registers — US, EU, CA, SG, BR, CL, CO, PE, EC (100 → 50 credits by monthly volume)
       description: |
         ALIAS: this path behaves exactly like POST /v1/trademarks/search —
         same request, same pricing, same response. It exists so
         integrations that call /check keep working.
-        Send a name and receive a verdict, up to 10 matching live trademarks
-        sorted by similarity, and a plain-language explanation of the risk.
+        Send a name and receive a verdict, up to 10 matching trademarks per
+        register sorted by similarity, and a plain-language explanation of
+        the risk. The response groups matches by country and carries a
+        per-country coverage note (live / complete / partial / degraded):
+        a register that could not be verified is reported as unverified and
+        never as clear. Countries without coverage are rejected before
+        charging with market_not_covered.
         Answers per query only — the underlying register data is never
         returned in bulk, and results are capped per call.
 
@@ -395,9 +408,9 @@ paths:
                   type: array
                   items:
                     type: string
-                    enum: [US, CA]
+                    enum: [US, EU, CA, SG, BR, CL, CO, PE, EC]
                   default: [US, CA]
-                  description: Registers to search. Defaults to both.
+                  description: Registers to search (US and EU are queried live; CA, SG, BR, CL, CO, PE and EC are answered from ONOMARK's own register databases). Defaults to US and CA.
                 limit:
                   type: integer
                   minimum: 1
@@ -948,7 +961,8 @@ components:
             `clear` — no identical or similar live trademarks were found in the searched registers.
         matches:
           type: array
-          maxItems: 10
+          maxItems: 90
+          description: All matches across the requested registers, sorted by similarity (at most 10 per register).
           items:
             $ref: '#/components/schemas/TrademarkMatch'
         explanation:
@@ -960,13 +974,60 @@ components:
         truncated:
           type: boolean
           description: True when more matches exist than were returned.
+        results_by_country:
+          type: array
+          description: Per-register breakdown — status, coverage note and that register's matches.
+          items:
+            type: object
+            properties:
+              country:
+                type: string
+                enum: [US, EU, CA, SG, BR, CL, CO, PE, EC]
+              status:
+                type: string
+                enum: [ok, unverified]
+                description: '`unverified` means that register could not be answered in this call; it is never reported as clear.'
+              coverage:
+                $ref: '#/components/schemas/CoverageNote'
+              matches:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TrademarkMatch'
+              total_matches:
+                type: integer
+        coverage:
+          type: object
+          description: Coverage note for each requested register, keyed by country code.
+          additionalProperties:
+            $ref: '#/components/schemas/CoverageNote'
+        unverified_countries:
+          type: array
+          items:
+            type: string
+          description: Requested registers that could not be verified in this call (empty when every register answered).
+    CoverageNote:
+      type: object
+      description: How a register is served and how complete it is — stated honestly per country.
+      properties:
+        basis:
+          type: string
+          enum: [live_register, own_database]
+        completeness:
+          type: string
+          enum: [live, complete, partial, degraded]
+          description: '`live` = queried live at call time; `complete` = full register database; `partial` = large but incomplete held coverage (the note says what is missing); `degraded` = data served with record status declared unverified.'
+        records:
+          type: [integer, 'null']
+          description: Records held for this register (null for live registers).
+        note:
+          type: string
     TrademarkMatch:
       type: object
       description: One matching registered trademark, with the register's own field names.
       properties:
         country:
           type: string
-          enum: [US, CA]
+          enum: [US, EU, CA, SG, BR, CL, CO, PE, EC]
         denominacion:
           type: string
           description: The mark as registered (the register's name for the trademark itself).
