@@ -210,8 +210,6 @@ paths:
               vat:
                 country_code: IE
                 vat_number: "6388047V"
-                requester_country_code: ES
-                requester_vat_number: B87654321
               iban: DE89 3704 0044 0532 0130 00
               email: billing@example.com
       responses:
@@ -395,8 +393,7 @@ components:
           example: ES
         requester_vat_number:
           type: string
-          description: Optional. Your own VAT number.
-          example: B87654321
+          description: Optional. Your own VAT number — it must be a real, valid VAT number, because the official service validates the requester too and rejects the whole check if the requester is not valid. Omit both requester fields if you do not need the consultation number.
     VatResult:
       type: object
       properties:

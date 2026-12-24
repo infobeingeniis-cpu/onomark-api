@@ -14,13 +14,15 @@ curl -s -X POST "$BASE/v1/validate/vat" \
   -d '{ "country_code": "IE", "vat_number": "6388047V" }'
 echo
 
-echo "== VAT with consultation number (1 credit; pass your own VAT as requester) =="
-curl -s -X POST "$BASE/v1/validate/vat" \
-  -H "x-api-key: $KEY" \
-  -H "Content-Type: application/json" \
-  -d '{ "country_code": "IE", "vat_number": "6388047V",
-        "requester_country_code": "ES", "requester_vat_number": "B87654321" }'
-echo
+# Optional: to also receive the official consultation number, pass YOUR OWN
+# real, valid VAT as the requester — the official service validates the
+# requester too and rejects the whole check if it is not a real VAT number.
+# There is no sample requester VAT: uncomment and fill in your own.
+# curl -s -X POST "$BASE/v1/validate/vat" \
+#   -H "x-api-key: $KEY" \
+#   -H "Content-Type: application/json" \
+#   -d '{ "country_code": "IE", "vat_number": "6388047V",
+#         "requester_country_code": "ES", "requester_vat_number": "<your own VAT number>" }'
 
 echo "== IBAN validation (1 credit) =="
 curl -s -X POST "$BASE/v1/validate/iban" \
