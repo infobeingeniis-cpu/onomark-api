@@ -2,13 +2,17 @@ openapi: 3.1.0
 info:
   title: ONOMARK API
   version: "1.0.0"
-  summary: Trademark answers for the US & Canada, plus EU VAT, IBAN and email validation.
+  summary: Trademark answers for the US & Canada, EU validations, and register data for the UK, Colombia and Peru.
   description: |
     One API for two jobs: trademark answers per query for the United States and
     Canada (verdict, matches and a plain-language risk explanation — answers
     only, never raw register data), and European validations (VAT with
     consultation number, IBAN structure, email format and mail-server checks,
-    and an SME combined check).
+    and an SME combined check). The same gateway also serves the house's
+    register data per query: UK company lookups (register data, persons
+    with significant control and live officers), Colombian public tenders
+    and checks against Peru's debarment lists — answers per query, never
+    raw database dumps.
 
     Billing is by prepaid credits: 25 free trial credits (valid 15 days, no
     card), packs of 1,000 / 6,250 / 33,000 credits for €10 / €50 / €200.
@@ -35,6 +39,12 @@ tags:
     description: Combined checks in a single call
   - name: Trademarks
     description: Trademark answers for the United States and Canada
+  - name: Companies
+    description: UK company register lookups (50 credits)
+  - name: Procurement
+    description: Colombian public tenders (20 credits)
+  - name: Compliance
+    description: Peru debarment-list checks (20 credits)
 paths:
   /v1/validate/vat:
     post:
@@ -477,6 +487,258 @@ paths:
         '403': { $ref: '#/components/responses/KeyRevoked' }
         '429': { $ref: '#/components/responses/RateLimited' }
         '502': { $ref: '#/components/responses/SourceUnavailable' }
+  /v1/companies/uk-lookup:
+    post:
+      tags: [Companies]
+      operationId: lookupUkCompany
+      summary: Look up a UK company by name or number (50 credits)
+      description: |
+        Searches the UK companies register by exact company number or
+        exact company name and returns the structured register data:
+        status, type, incorporation date, registered office address,
+        SIC activities, previous names, filing dates, mortgage-charge
+        counts, and the **persons with significant control (PSC)** as
+        published. When a company is found, its current **officers
+        (directors)** are added live from the register; if that live
+        step cannot be completed for a call, the field says so
+        (`officers: null` with `officers_note`) and the rest of the
+        answer is unaffected.
+
+        If there is no exact match, the answer is `found: false` with
+        up to 10 close matches — **dissolved companies are not in the
+        open register snapshot behind this endpoint**, so a dissolved
+        company also returns `found: false` with close matches, exactly
+        as in the human report product. A name search that needs the
+        close-match pass can take up to ~90 seconds; exact number and
+        exact name lookups answer in about a second. Register data as
+        published — data, not UK legal advice.
+
+        Price: 50 credits flat. If the lookup cannot be completed, the
+        charge is fully refunded (502).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                company_number:
+                  type: string
+                  description: Exact company number (leading zeros are restored). Takes priority over name.
+                  example: "01611684"
+                name:
+                  type: string
+                  minLength: 2
+                  description: Exact company name as registered (normalised matching — case and punctuation are ignored).
+                  example: TESCO PLC
+            example:
+              company_number: "01611684"
+      responses:
+        '200':
+          description: Company found (with PSC and officers), or not found with close matches
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/UkLookupResult'
+              example:
+                data:
+                  query: { company_number: "01611684", name: null }
+                  found: true
+                  company:
+                    company_number: "01611684"
+                    name: TESCO (OVERSEAS) LIMITED
+                    status: Liquidation
+                    company_type: Private limited company
+                    country_of_origin: United Kingdom
+                    incorporation_date: "1982-02-05"
+                    dissolution_date: null
+                    registered_office_address: "1 MORE LONDON PLACE, LONDON, SE1 2AF"
+                    postcode: "SE1 2AF"
+                    sic_activities: ["70100 - Activities of head offices"]
+                    officers: [{ name: "TESCO SECRETARIES LIMITED", role: corporate-secretary, appointed_on: "2013-10-15", resigned_on: null }]
+                  other_exact_matches: []
+                  close_matches: []
+                  register_snapshot: { companies_as_of: "2026-12-24", companies_in_register: 5691194 }
+                credits_charged: 50
+                balance_after: 950
+                latency_ms: 2400
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '402': { $ref: '#/components/responses/InsufficientCredits' }
+        '403': { $ref: '#/components/responses/KeyRevoked' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '502': { $ref: '#/components/responses/SourceUnavailable' }
+  /v1/procurement/co-tenders:
+    post:
+      tags: [Procurement]
+      operationId: searchCoTenders
+      summary: Search Colombian public tenders (20 credits)
+      description: |
+        Searches live Colombian public procurement processes by keyword
+        (`q`, matched against title, description and contracting
+        entity), by plain-language category group (`category`: obras,
+        salud, tecnología, profesionales, educación, alimentos,
+        transporte, seguridad, sociales, oficina, muebles, limpieza,
+        ambiente, energía, equipos, turismo, publicidad, otros) and/or
+        by department (`region`). At least one filter is required.
+        Results are the most recent matching processes, capped at 20
+        per call — answers per query, never a data dump.
+
+        **Freshness, stated plainly:** the source publishes with a lag
+        of about 4 days. Every answer carries `data_as_of`, the most
+        recent publication date present in the register data, so you
+        always know how current the results are. Only about 15% of
+        processes publish a submission deadline; when it is absent the
+        field is null rather than invented.
+
+        Price: 20 credits flat. If the search cannot be completed, the
+        charge is fully refunded (502).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                q:
+                  type: string
+                  description: Keyword matched against title, description and contracting entity.
+                  example: salud
+                category:
+                  type: string
+                  description: Plain-language category group (see the description for the full list).
+                  example: salud
+                region:
+                  type: string
+                  description: Department name as published.
+                  example: Antioquia
+                limit:
+                  type: integer
+                  minimum: 1
+                  maximum: 20
+                  default: 10
+            example:
+              category: salud
+              limit: 5
+      responses:
+        '200':
+          description: Most recent matching tenders, with the freshness statement
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/CoTendersResult'
+              example:
+                data:
+                  query: { q: null, category: salud, region: null }
+                  results:
+                    - id: "CO1.REQ.11536987"
+                      entity: "UNIVERSIDAD DE ANTIOQUIA"
+                      title: "2001339527"
+                      category: salud
+                      published_at: "2026-12-20T12:03:16.751+00:00"
+                      submission_deadline: null
+                      base_price: null
+                      currency: null
+                  count: 1
+                  limit: 5
+                  data_as_of: "2026-12-20T22:09:58.480Z"
+                  freshness_note: "Colombian public procurement data is published with a lag of about 4 days; data_as_of is the most recent publication date present in the register data behind this endpoint. Results are the most recent matching processes, capped per call."
+                credits_charged: 20
+                balance_after: 930
+                latency_ms: 640
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '402': { $ref: '#/components/responses/InsufficientCredits' }
+        '403': { $ref: '#/components/responses/KeyRevoked' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '502': { $ref: '#/components/responses/SourceUnavailable' }
+  /v1/compliance/pe-sanctions:
+    post:
+      tags: [Compliance]
+      operationId: checkPeSanctions
+      summary: Check a name or tax ID against Peru's debarment lists (20 credits)
+      description: |
+        Checks a person or company — by document number (RUC/DNI) and/or
+        by name — against the five official Peruvian debarment and
+        sanctions lists behind this endpoint (14,044 records at the
+        last build): suppliers barred from state contracting, suppliers
+        fined, contractor penalties, administrative debarments and
+        court-ordered debarments. A name is matched exactly, then by
+        phonetic equivalence, and close matches are returned separately
+        as `possible_matches` — never merged into confirmed matches.
+
+        The verdict is `match`, `possible_match` or `no_match`, and
+        every answer lists the lists checked with their record counts
+        and cut-off dates. `no_match` means no confirmed or close
+        match was found **in those lists** at their stated dates; it
+        is a check against these lists, not a general clearance.
+
+        Price: 20 credits flat. If the check cannot be completed, the
+        charge is fully refunded (502).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                document:
+                  type: string
+                  description: Document number (RUC or DNI), digits only or with separators; at least 8 digits.
+                  example: "20100994128"
+                name:
+                  type: string
+                  minLength: 3
+                  description: Person or company name (normalised matching — case and accents are ignored).
+                  example: CONSTRUCTORA DOS DE MAYO S.A.
+            example:
+              document: "20100994128"
+      responses:
+        '200':
+          description: Verdict with confirmed and possible matches, and the lists checked
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/PeSanctionsResult'
+              example:
+                data:
+                  query: { document: "20100994128", name: null }
+                  verdict: match
+                  matches:
+                    - name: CONSTRUCTORA DOS DE MAYO S.A.
+                      document: "20100994128"
+                      list: "Proveedores sancionados con inhabilitación vigente (TCE)"
+                      reason: RESCISION ADMINISTRATIVA DEL CONTRATO
+                      matched_by: doc
+                  possible_matches: []
+                  lists_checked:
+                    - list_id: tce_inhabilitacion
+                      records: 9815
+                      data_as_of: "2026-12-19"
+                credits_charged: 20
+                balance_after: 910
+                latency_ms: 1500
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '402': { $ref: '#/components/responses/InsufficientCredits' }
+        '403': { $ref: '#/components/responses/KeyRevoked' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '502': { $ref: '#/components/responses/SourceUnavailable' }
 components:
   securitySchemes:
     ApiKeyAuth:
@@ -730,6 +992,103 @@ components:
         ocr_yours:
           type: [string, 'null']
           description: Text read automatically inside your logo.
+    UkCompany:
+      type: object
+      properties:
+        company_number: { type: string }
+        name: { type: string }
+        status: { type: string, description: Register status as published (e.g. Active, Liquidation). }
+        company_type: { type: string }
+        country_of_origin: { type: string }
+        incorporation_date: { type: string, format: date }
+        dissolution_date: { type: [string, 'null'], format: date }
+        registered_office_address: { type: [string, 'null'] }
+        postcode: { type: [string, 'null'] }
+        sic_activities: { type: array, items: { type: string }, description: SIC codes with their official text. }
+        accounts: { type: object }
+        confirmation_statement: { type: object }
+        mortgage_charges: { type: object, description: Counts as published (registered, outstanding, part satisfied, satisfied). }
+        previous_names: { type: array, items: { type: object } }
+        persons_with_significant_control: { type: array, items: { type: object }, description: Only on the main company. Natures of control in plain language. }
+        ceased_persons_with_significant_control: { type: array, items: { type: object } }
+        register_statements: { type: array, items: { type: object } }
+        officers:
+          type: [array, 'null']
+          description: Current and past officers added live from the register (main company only). Null when the live step could not be completed for the call — see officers_note.
+          items: { type: object }
+        officers_note: { type: string }
+    UkLookupResult:
+      type: object
+      properties:
+        query: { type: object }
+        found: { type: boolean }
+        company: { allOf: [{ $ref: '#/components/schemas/UkCompany' }], nullable: true }
+        other_exact_matches: { type: array, items: { $ref: '#/components/schemas/UkCompany' } }
+        close_matches: { type: array, items: { $ref: '#/components/schemas/UkCompany' } }
+        register_snapshot: { type: object, description: Snapshot dates and register size behind the answer. }
+        coverage_limits: { type: array, items: { type: string } }
+        note: { type: string }
+    CoTender:
+      type: object
+      properties:
+        id: { type: string }
+        reference: { type: [string, 'null'] }
+        entity: { type: string }
+        entity_tax_id: { type: [string, 'null'] }
+        department: { type: [string, 'null'] }
+        city: { type: [string, 'null'] }
+        title: { type: [string, 'null'] }
+        description: { type: [string, 'null'] }
+        phase: { type: [string, 'null'] }
+        status: { type: [string, 'null'] }
+        published_at: { type: [string, 'null'], format: date-time }
+        submission_deadline: { type: [string, 'null'], format: date-time, description: Published for only ~15% of processes; null when absent, never invented. }
+        base_price: { type: [number, 'null'] }
+        currency: { type: [string, 'null'], description: COP when base_price is present. }
+        modality: { type: [string, 'null'] }
+        contract_type: { type: [string, 'null'] }
+        category: { type: [string, 'null'], description: Plain-language category group. }
+        url: { type: [string, 'null'] }
+    CoTendersResult:
+      type: object
+      properties:
+        query: { type: object }
+        results: { type: array, items: { $ref: '#/components/schemas/CoTender' } }
+        count: { type: integer }
+        limit: { type: integer }
+        data_as_of: { type: [string, 'null'], format: date-time, description: Most recent publication date present in the register data. }
+        freshness_note: { type: string }
+    PeSanctionsResult:
+      type: object
+      properties:
+        query: { type: object }
+        verdict: { type: string, enum: [match, possible_match, no_match] }
+        matches:
+          type: array
+          items:
+            type: object
+            properties:
+              name: { type: string }
+              document: { type: [string, 'null'] }
+              list: { type: string }
+              list_id: { type: string }
+              sanctioning_entity: { type: [string, 'null'] }
+              resolution: { type: [string, 'null'] }
+              reason: { type: [string, 'null'] }
+              period: { type: object }
+              amount: { type: [number, string, 'null'] }
+              matched_by: { type: string, enum: [doc, nombre, fonetico] }
+        possible_matches: { type: array, items: { type: object } }
+        lists_checked:
+          type: array
+          items:
+            type: object
+            properties:
+              list_id: { type: string }
+              name: { type: string }
+              records: { type: integer }
+              data_as_of: { type: [string, 'null'] }
+        note: { type: string }
     Error:
       type: object
       properties:
