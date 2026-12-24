@@ -85,6 +85,7 @@ All endpoints are `POST` with a JSON body and the header `x-api-key: onmk_…`.
 | `POST /v1/validate/email` | 1 credit | Address format and mail-server (MX) check. Mailbox existence is never claimed |
 | `POST /v1/bundle/sme` | 20 credits | VAT with consultation number + IBAN + email + company data, in one call |
 | `POST /v1/trademarks/search` | 100 → 50 credits | US & Canada trademark verdict, up to 10 matches and a risk explanation |
+| `POST /v1/trademarks/logo-check` | 200 credits | US & EU name + logo check: the name search plus each match's registered logo, an estimated visual similarity against your logo and the text read inside both logos. Only markets with a verified official logo source are accepted (today US & EU); any other market returns `market_not_covered` before charging |
 
 Full contract: [`openapi.yaml`](openapi.yaml). Runnable examples: [`examples/`](examples/).
 
@@ -101,6 +102,7 @@ Credits are a wallet, not a subscription — and **paid credits never expire**.
 
 - Simple validations (VAT, IBAN, email): **1 credit** each. SME combined check: **20 credits** (€0.20 at the starter pack).
 - Trademark searches are priced by your monthly volume: **100 credits** for the first 500 calls in a month, **75** up to 2,000, then **50** — roughly €1.00 down to €0.30 per check at pack prices, inside the US$0.50–2.00 band at every main tier.
+- The logo check is **200 credits** flat (the name search is included): roughly €2.00 down to €1.21 per call at pack prices. It is the slowest call in the catalogue — allow up to ~2 minutes — and it is fully refunded if it cannot be completed.
 - Optional automatic top-up: your wallet refills itself with the pack size you choose when the balance runs low. Change the size or switch it off any time.
 
 Details: [onomark.com/developers/pricing](https://onomark.com/developers/pricing/)

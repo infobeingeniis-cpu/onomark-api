@@ -351,6 +351,132 @@ paths:
         '403': { $ref: '#/components/responses/KeyRevoked' }
         '429': { $ref: '#/components/responses/RateLimited' }
         '502': { $ref: '#/components/responses/SourceUnavailable' }
+  /v1/trademarks/logo-check:
+    post:
+      tags: [Trademarks]
+      operationId: checkTrademarkLogo
+      summary: Trademark name + logo check for the US & EU (200 credits)
+      description: |
+        Send a name and your logo, and receive the live trademarks that
+        clash with the name — each one with its **registered logo**
+        retrieved from the official register, an estimated visual
+        similarity against your logo, and the text read inside both
+        logos. The name search is included in the call.
+
+        **Coverage, stated plainly:** official logo images are
+        retrieved and compared only where a verified official logo
+        source exists — today the **US** and the **EU**. Any other
+        market is rejected before charging with `market_not_covered`
+        (the response lists the covered markets); results are never
+        invented for uncovered markets. Coverage grows market by
+        market as each official source is verified.
+
+        Up to 5 matches are compared per call. A match whose
+        registration is a word mark only has no registered logo: it
+        comes back as `word_mark_only`, never with an invented image.
+        Similarity is an automated estimate from the registered
+        images (visual hash plus the text read inside the logos),
+        not a legal ruling.
+
+        This is the slowest call in the catalogue (register images
+        are fetched and read per match): allow up to ~2 minutes.
+        If the check cannot be completed, the 200 credits are fully
+        refunded (502). Price: 200 credits flat — at pack prices
+        roughly €2.00 down to €1.21 per call.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, logo]
+              properties:
+                name:
+                  type: string
+                  minLength: 2
+                  description: The name to examine.
+                  example: lumara
+                country:
+                  type: string
+                  enum: [US, EU]
+                  default: US
+                  description: Register to check. Only markets with a verified official logo source are accepted; anything else returns `market_not_covered`.
+                logo:
+                  type: string
+                  description: Your logo as a base64 PNG, JPEG or WebP image (a `data:` prefix is accepted), at most about 1 MB. It is compared against the registered logos and never stored beyond the call.
+            example:
+              name: lumara
+              country: US
+              logo: iVBORw0KGgoAAAANSUhEUgAA…
+      responses:
+        '200':
+          description: Verdict, matches with logo comparisons, and the coverage statement
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/LogoCheckResult'
+              example:
+                data:
+                  query: lumara
+                  country: US
+                  verdict: conflict
+                  matches:
+                    - name: LUMARA
+                      owner: william F wiedemann
+                      classes: "10"
+                      status: Suspended
+                      country: US
+                      logo_status: compared
+                      similarity: 0.41
+                      similarity_level: low
+                      official_logo_b64: iVBORw0KGgoAAAANSUhEUgAA…
+                      ocr_registered: ":LUMARA"
+                      ocr_yours: "LUMARA"
+                    - name: LUMARA
+                      owner: null
+                      classes: "35"
+                      status: Registered
+                      country: US
+                      logo_status: word_mark_only
+                      similarity: null
+                      similarity_level: null
+                      official_logo_b64: null
+                      ocr_registered: null
+                      ocr_yours: null
+                  total_matches: 8
+                  compared: 1
+                  word_mark_only: 4
+                  unavailable: 0
+                  unverified: 0
+                  explanation: An identical live trademark was found and the registered logos were compared against yours. Review each comparison before using this name and logo.
+                  coverage:
+                    logo_sources_verified: [US, EU]
+                    requested_market: US
+                    note: Official logo images are retrieved and compared only for markets with a verified official logo source (today US and EU). Other markets are not covered yet.
+                  similarity_note: Similarity is an automated estimate from the registered images (visual hash plus text read inside the logos), not a legal ruling. A word-only mark has no registered logo to compare.
+                credits_charged: 200
+                balance_after: 800
+                latency_ms: 21450
+        '400':
+          description: Bad input — missing name or logo, an invalid image, or a market without a verified logo source (`market_not_covered`, with `covered_markets`). Never charged.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: market_not_covered
+                covered_markets: [US, EU]
+                detail: Logo comparison is available today for the US and EU registers, where an official logo source is verified. This market is not covered yet.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '402': { $ref: '#/components/responses/InsufficientCredits' }
+        '403': { $ref: '#/components/responses/KeyRevoked' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '502': { $ref: '#/components/responses/SourceUnavailable' }
 components:
   securitySchemes:
     ApiKeyAuth:
@@ -510,6 +636,100 @@ components:
         similitud:
           type: [number, 'null']
           description: Similarity score between the queried name and this mark, 0–1.
+    LogoCheckResult:
+      type: object
+      properties:
+        query:
+          type: string
+        country:
+          type: string
+          enum: [US, EU]
+        verdict:
+          type: string
+          enum: [conflict, review, clear]
+          description: |
+            `conflict` — an identical live trademark was found.
+            `review` — similar live trademarks exist; review the matches.
+            `clear` — no identical or similar live trademarks were found in the searched register.
+        matches:
+          type: array
+          maxItems: 5
+          items:
+            $ref: '#/components/schemas/LogoCheckMatch'
+        total_matches:
+          type: integer
+          description: Total matches found by the name search, before the per-call comparison cap of 5.
+        compared:
+          type: integer
+          description: Matches whose registered logo was retrieved and compared.
+        word_mark_only:
+          type: integer
+          description: Matches registered as a name only — no registered logo exists.
+        unavailable:
+          type: integer
+          description: Matches with a graphic form whose image could not be retrieved.
+        unverified:
+          type: integer
+          description: Matches whose logo side could not be confirmed.
+        explanation:
+          type: string
+        coverage:
+          type: object
+          description: The honest coverage statement for logo sources.
+          properties:
+            logo_sources_verified:
+              type: array
+              items:
+                type: string
+              example: [US, EU]
+            requested_market:
+              type: string
+            note:
+              type: string
+        similarity_note:
+          type: string
+          description: States that similarity is an automated estimate, not a legal ruling.
+    LogoCheckMatch:
+      type: object
+      description: One matching registered trademark and its logo comparison.
+      properties:
+        name:
+          type: string
+        owner:
+          type: [string, 'null']
+        classes:
+          type: [string, 'null']
+          description: Nice classes covered by the mark.
+        status:
+          type: [string, 'null']
+          description: Register status of the mark, in English.
+        country:
+          type: string
+          enum: [US, EU]
+        logo_status:
+          type: string
+          enum: [compared, word_mark_only, unavailable, unverified]
+          description: |
+            `compared` — the registered logo was retrieved and compared with yours.
+            `word_mark_only` — the registration protects the name only; there is no registered logo.
+            `unavailable` — the registration has a graphic form but its image could not be retrieved.
+            `unverified` — the logo side of this match could not be confirmed.
+        similarity:
+          type: [number, 'null']
+          description: Estimated visual similarity between your logo and the registered logo, 0–1. Only when `logo_status` is `compared`.
+        similarity_level:
+          type: [string, 'null']
+          enum: [high, medium, low, null]
+          description: Band for the similarity estimate. Only when compared.
+        official_logo_b64:
+          type: [string, 'null']
+          description: The registered logo as a base64 PNG, when retrieved.
+        ocr_registered:
+          type: [string, 'null']
+          description: Text read automatically inside the registered logo, exactly as read (may contain reading errors on stylised lettering).
+        ocr_yours:
+          type: [string, 'null']
+          description: Text read automatically inside your logo.
     Error:
       type: object
       properties:
