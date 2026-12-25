@@ -1141,7 +1141,7 @@ components:
       properties:
         company_number: { type: string }
         name: { type: string }
-        status: { type: string, description: Register status as published (e.g. Active, Liquidation). }
+        status: { type: string, description: 'Register status as published (e.g. Active, Liquidation).' }
         company_type: { type: string }
         country_of_origin: { type: string }
         incorporation_date: { type: string, format: date }
@@ -1151,7 +1151,7 @@ components:
         sic_activities: { type: array, items: { type: string }, description: SIC codes with their official text. }
         accounts: { type: object }
         confirmation_statement: { type: object }
-        mortgage_charges: { type: object, description: Counts as published (registered, outstanding, part satisfied, satisfied). }
+        mortgage_charges: { type: object, description: 'Counts as published (registered, outstanding, part satisfied, satisfied).' }
         previous_names: { type: array, items: { type: object } }
         persons_with_significant_control: { type: array, items: { type: object }, description: Only on the main company. Natures of control in plain language. }
         ceased_persons_with_significant_control: { type: array, items: { type: object } }
@@ -1186,7 +1186,7 @@ components:
         phase: { type: [string, 'null'] }
         status: { type: [string, 'null'] }
         published_at: { type: [string, 'null'], format: date-time }
-        submission_deadline: { type: [string, 'null'], format: date-time, description: Published for only ~15% of processes; null when absent, never invented. }
+        submission_deadline: { type: [string, 'null'], format: date-time, description: 'Published for only ~15% of processes; null when absent, never invented.' }
         base_price: { type: [number, 'null'] }
         currency: { type: [string, 'null'], description: COP when base_price is present. }
         modality: { type: [string, 'null'] }
