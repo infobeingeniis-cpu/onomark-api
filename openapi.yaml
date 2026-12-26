@@ -22,6 +22,13 @@ info:
     Paid credits never expire. If a check cannot be completed, the call
     returns 502 and the charge is fully refunded.
 
+    Delivery guarantee: every response carries a `usage_id`, a
+    `delivery_status` and a `delivery` block. The full result of a charged
+    call is stored server-side, so if a response is ever lost in transit
+    you can confirm it or recover the very same result free of charge with
+    its `usage_id` — you never pay twice for the same answer. Results are
+    kept for 7 days; see the Delivery endpoints.
+
     Get a key in the developer panel: https://onomark.com/developers/panel/
   contact:
     name: ONOMARK
@@ -41,13 +48,15 @@ tags:
   - name: Bundles
     description: Combined checks in a single call
   - name: Trademarks
-    description: Trademark answers for the United States and Canada
+    description: Trademark answers across nine registers — the US and EU live, plus Canada, Singapore, Brazil, Chile, Colombia, Peru and Ecuador from ONOMARK's own register databases
   - name: Companies
     description: UK company register lookups (50 credits)
   - name: Procurement
     description: Colombian public tenders (20 credits)
   - name: Compliance
     description: Peru debarment-list checks (20 credits)
+  - name: Delivery
+    description: Confirm or recover the stored result of a charged call by its usage_id (no charge)
 paths:
   /v1/validate/vat:
     post:
@@ -92,6 +101,9 @@ paths:
                 credits_charged: 1
                 balance_after: 24
                 latency_ms: 812
+                usage_id: 3f8a1c2e-9b4d-4e5f-a6b7-c8d9e0f1a2b3
+                delivery_status: pending
+                delivery: { confirm_endpoint: /v1/usage/confirm, recover_endpoint: /v1/usage/recover, confirm_window_hours: 24, result_retention_days: 7 }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '402': { $ref: '#/components/responses/InsufficientCredits' }
@@ -138,6 +150,9 @@ paths:
                 credits_charged: 1
                 balance_after: 23
                 latency_ms: 41
+                usage_id: 3f8a1c2e-9b4d-4e5f-a6b7-c8d9e0f1a2b3
+                delivery_status: pending
+                delivery: { confirm_endpoint: /v1/usage/confirm, recover_endpoint: /v1/usage/recover, confirm_window_hours: 24, result_retention_days: 7 }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '402': { $ref: '#/components/responses/InsufficientCredits' }
@@ -186,6 +201,9 @@ paths:
                 credits_charged: 1
                 balance_after: 22
                 latency_ms: 96
+                usage_id: 3f8a1c2e-9b4d-4e5f-a6b7-c8d9e0f1a2b3
+                delivery_status: pending
+                delivery: { confirm_endpoint: /v1/usage/confirm, recover_endpoint: /v1/usage/recover, confirm_window_hours: 24, result_retention_days: 7 }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '402': { $ref: '#/components/responses/InsufficientCredits' }
@@ -278,6 +296,9 @@ paths:
                 credits_charged: 20
                 balance_after: 980
                 latency_ms: 1640
+                usage_id: 3f8a1c2e-9b4d-4e5f-a6b7-c8d9e0f1a2b3
+                delivery_status: pending
+                delivery: { confirm_endpoint: /v1/usage/confirm, recover_endpoint: /v1/usage/recover, confirm_window_hours: 24, result_retention_days: 7 }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '402': { $ref: '#/components/responses/InsufficientCredits' }
@@ -363,6 +384,9 @@ paths:
                 credits_charged: 100
                 balance_after: 900
                 latency_ms: 1430
+                usage_id: 3f8a1c2e-9b4d-4e5f-a6b7-c8d9e0f1a2b3
+                delivery_status: pending
+                delivery: { confirm_endpoint: /v1/usage/confirm, recover_endpoint: /v1/usage/recover, confirm_window_hours: 24, result_retention_days: 7 }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '402': { $ref: '#/components/responses/InsufficientCredits' }
@@ -451,6 +475,9 @@ paths:
                 credits_charged: 100
                 balance_after: 900
                 latency_ms: 1430
+                usage_id: 3f8a1c2e-9b4d-4e5f-a6b7-c8d9e0f1a2b3
+                delivery_status: pending
+                delivery: { confirm_endpoint: /v1/usage/confirm, recover_endpoint: /v1/usage/recover, confirm_window_hours: 24, result_retention_days: 7 }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '402': { $ref: '#/components/responses/InsufficientCredits' }
@@ -568,6 +595,9 @@ paths:
                 credits_charged: 200
                 balance_after: 800
                 latency_ms: 21450
+                usage_id: 3f8a1c2e-9b4d-4e5f-a6b7-c8d9e0f1a2b3
+                delivery_status: pending
+                delivery: { confirm_endpoint: /v1/usage/confirm, recover_endpoint: /v1/usage/recover, confirm_window_hours: 24, result_retention_days: 7 }
         '400':
           description: Bad input — missing name or logo, an invalid image, or a market without a verified logo source (`market_not_covered`, with `covered_markets`). Never charged.
           content:
@@ -663,6 +693,9 @@ paths:
                 credits_charged: 50
                 balance_after: 950
                 latency_ms: 2400
+                usage_id: 3f8a1c2e-9b4d-4e5f-a6b7-c8d9e0f1a2b3
+                delivery_status: pending
+                delivery: { confirm_endpoint: /v1/usage/confirm, recover_endpoint: /v1/usage/recover, confirm_window_hours: 24, result_retention_days: 7 }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '402': { $ref: '#/components/responses/InsufficientCredits' }
@@ -752,6 +785,9 @@ paths:
                 credits_charged: 20
                 balance_after: 930
                 latency_ms: 640
+                usage_id: 3f8a1c2e-9b4d-4e5f-a6b7-c8d9e0f1a2b3
+                delivery_status: pending
+                delivery: { confirm_endpoint: /v1/usage/confirm, recover_endpoint: /v1/usage/recover, confirm_window_hours: 24, result_retention_days: 7 }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '402': { $ref: '#/components/responses/InsufficientCredits' }
@@ -829,12 +865,146 @@ paths:
                 credits_charged: 20
                 balance_after: 910
                 latency_ms: 1500
+                usage_id: 3f8a1c2e-9b4d-4e5f-a6b7-c8d9e0f1a2b3
+                delivery_status: pending
+                delivery: { confirm_endpoint: /v1/usage/confirm, recover_endpoint: /v1/usage/recover, confirm_window_hours: 24, result_retention_days: 7 }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '402': { $ref: '#/components/responses/InsufficientCredits' }
         '403': { $ref: '#/components/responses/KeyRevoked' }
         '429': { $ref: '#/components/responses/RateLimited' }
         '502': { $ref: '#/components/responses/SourceUnavailable' }
+  /v1/usage/confirm:
+    post:
+      tags: [Delivery]
+      operationId: confirmUsage
+      summary: Confirm delivery of a charged call (no charge)
+      description: |
+        Marks one of your calls as received, by its `usage_id`. Free and
+        idempotent: confirming an already confirmed or recovered delivery
+        answers `already: true`. If the 24-hour confirmation window passes
+        without a confirmation, the delivery is finalized automatically —
+        the charge stands and the result remains recoverable, free of
+        charge, until the 7-day retention ends.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UsageIdRequest'
+            example:
+              usage_id: 3f8a1c2e-9b4d-4e5f-a6b7-c8d9e0f1a2b3
+      responses:
+        '200':
+          description: Delivery confirmed (or already confirmed before)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UsageConfirmResponse'
+              example:
+                usage_id: 3f8a1c2e-9b4d-4e5f-a6b7-c8d9e0f1a2b3
+                delivery_status: confirmed
+                already: false
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404':
+          description: No call with that usage_id exists in your account (`usage_not_found`). Ids that belong to another account answer the same, so the existence of other accounts' calls is never revealed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: usage_not_found
+        '409':
+          description: The delivery cannot be confirmed in its current state (for example the call is still in progress, `in_progress`, or it has no stored deliverable, `not_deliverable`). The response may carry the current `delivery_status`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: in_progress
+  /v1/usage/recover:
+    post:
+      tags: [Delivery]
+      operationId: recoverUsage
+      summary: Recover the stored result of a charged call (no charge)
+      description: |
+        Returns the complete stored result of one of your calls, by its
+        `usage_id`, in the very same envelope the original call returned —
+        free of charge, and as many times as you need within the 7-day
+        retention. This is the recovery path when a response is lost in
+        transit: you never pay twice for the same answer. Recovery also
+        works after the delivery has been finalized. Once the retention
+        has passed, the stored result is deleted and the call answers
+        `410 result_expired`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UsageIdRequest'
+            example:
+              usage_id: 3f8a1c2e-9b4d-4e5f-a6b7-c8d9e0f1a2b3
+      responses:
+        '200':
+          description: The stored result, in the original call's envelope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UsageRecoveredResponse'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404':
+          description: No call with that usage_id exists in your account (`usage_not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: usage_not_found
+        '409':
+          description: The call is still in progress (`in_progress`, retry shortly) or it has no stored deliverable (`not_deliverable`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: in_progress
+        '410':
+          description: The stored result is no longer available — the 7-day retention has passed (`result_expired`) or the call never stored a result (`result_not_stored`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: result_expired
+  /v1/usage/pending:
+    post:
+      tags: [Delivery]
+      operationId: listPendingUsage
+      summary: List your deliveries awaiting confirmation (no charge)
+      description: |
+        Lists your calls whose stored results are still awaiting
+        confirmation, newest first — the discovery path when a response
+        was lost before you could read its `usage_id`. Results recovered
+        in the last 15 minutes are listed too, so a client that lost a
+        recovery response can find the `usage_id` again and re-request it.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UsagePendingRequest'
+            example:
+              limit: 10
+      responses:
+        '200':
+          description: Your pending deliveries (and recent recoveries)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UsagePendingResponse'
+        '401': { $ref: '#/components/responses/Unauthorized' }
 components:
   securitySchemes:
     ApiKeyAuth:
@@ -845,8 +1015,8 @@ components:
   schemas:
     Envelope:
       type: object
-      description: Every successful response carries this envelope around its `data`.
-      required: [data, credits_charged, balance_after, latency_ms]
+      description: Every successful response carries this envelope around its `data`, including the delivery fields (`usage_id`, `delivery_status`, `delivery`) that let you confirm the delivery or recover the same stored result free of charge if the response is lost in transit.
+      required: [data, credits_charged, balance_after, latency_ms, usage_id, delivery_status, delivery]
       properties:
         data:
           description: The endpoint's result object.
@@ -859,6 +1029,119 @@ components:
         latency_ms:
           type: integer
           description: Server-side processing time in milliseconds.
+        usage_id:
+          type: string
+          format: uuid
+          description: Identifier of this call in your usage ledger. Use it to confirm the delivery or to recover the stored result — see the Delivery endpoints.
+        delivery_status:
+          type: string
+          enum: [pending, confirmed, recovered, finalized, not_applicable]
+          description: |
+            `pending` — the result is stored and awaiting your confirmation.
+            `confirmed` — you confirmed receipt via /v1/usage/confirm.
+            `recovered` — you picked the stored result up via /v1/usage/recover.
+            `finalized` — the 24-hour confirmation window passed without a confirmation; the charge stands and the result stays recoverable until the 7-day retention ends.
+            `not_applicable` — the call has no stored deliverable (for example a refunded source error).
+        delivery:
+          $ref: '#/components/schemas/DeliveryInfo'
+    DeliveryInfo:
+      type: object
+      description: Where to confirm or recover this call's stored result, and for how long.
+      properties:
+        confirm_endpoint:
+          type: string
+          example: /v1/usage/confirm
+        recover_endpoint:
+          type: string
+          example: /v1/usage/recover
+        confirm_window_hours:
+          type: integer
+          description: Hours during which a confirmation is expected before the delivery is finalized (the result stays recoverable afterwards, until the retention ends).
+          example: 24
+        result_retention_days:
+          type: integer
+          description: Days the full result is kept server-side for free recovery by usage_id.
+          example: 7
+    UsageIdRequest:
+      type: object
+      required: [usage_id]
+      properties:
+        usage_id:
+          type: string
+          format: uuid
+          description: The usage_id of one of your own calls, as returned in its response envelope.
+    UsagePendingRequest:
+      type: object
+      properties:
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 50
+          default: 10
+          description: Maximum number of deliveries to list.
+    UsageConfirmResponse:
+      type: object
+      properties:
+        usage_id:
+          type: string
+          format: uuid
+        delivery_status:
+          type: string
+          description: The delivery status after the confirmation (normally `confirmed`).
+        already:
+          type: boolean
+          description: True when the delivery had already been confirmed or recovered before this call — confirming is idempotent.
+    UsagePendingItem:
+      type: object
+      properties:
+        usage_id:
+          type: string
+          format: uuid
+        endpoint:
+          type: string
+          description: The endpoint that produced the stored result, e.g. `trademarks.search`.
+        credits_charged:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+        delivery_status:
+          type: string
+          description: "Either `pending`, or `recovered` for results recovered in the last 15 minutes (listed so a client that lost the recovery response can find the usage_id again)."
+    UsagePendingResponse:
+      type: object
+      properties:
+        pending:
+          type: array
+          items:
+            $ref: '#/components/schemas/UsagePendingItem'
+    UsageRecoveredResponse:
+      type: object
+      description: "The very same envelope the original call returned, with `recovered: true` and the delivery status after the recovery."
+      required: [data, credits_charged, balance_after, latency_ms, usage_id, endpoint, delivery_status, recovered]
+      properties:
+        data:
+          description: The stored result object of the original call.
+        credits_charged:
+          type: integer
+          description: The charge of the original call. The recovery itself is free.
+        balance_after:
+          type: integer
+          description: Your credit balance after the original call.
+        latency_ms:
+          type: integer
+          description: Server-side processing time of the original call, in milliseconds.
+        usage_id:
+          type: string
+          format: uuid
+        endpoint:
+          type: string
+          description: The endpoint that produced the stored result.
+        delivery_status:
+          type: string
+        recovered:
+          type: boolean
+          example: true
     VatRequest:
       type: object
       required: [country_code, vat_number]
