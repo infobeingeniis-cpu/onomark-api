@@ -522,8 +522,12 @@ paths:
         it with `POST /v1/usage/recover` (while the job is still
         running, recover answers `409 in_progress` — just retry) and
         confirm it with `POST /v1/usage/confirm`, free of charge; it
-        also appears in your panel. If the check cannot be
-        completed, the 200 credits are refunded in full
+        also appears in your panel. If the logo source cannot be
+        verified for the matches, the result is still delivered —
+        clearly marked `source_status: not_verified` with a
+        `warning`, the matches listed and no logo comparison
+        performed — and the charge stands. If the check cannot be
+        completed at all, the 200 credits are refunded in full
         automatically. Price: 200 credits flat — at pack prices
         roughly €2.00 down to €1.21 per call.
       requestBody:
@@ -555,8 +559,11 @@ paths:
         '202':
           description: >-
             Accepted — the job is queued (asynchronous delivery). The
-            200 credits are charged now and refunded in full
-            automatically if the check cannot be completed. Fetch the
+            200 credits are charged now; they are refunded in full
+            automatically only if the check cannot be completed at
+            all. If the logo source cannot be verified, the result is
+            delivered marked source not verified and the charge
+            stands. Fetch the
             full result (the `LogoCheckResult` payload, in the usual
             envelope) with `POST /v1/usage/recover` under this
             `usage_id`; while the job runs, recover answers
@@ -600,7 +607,7 @@ paths:
                 balance_after: 800
                 latency_ms: 320
                 estimated: { typical_seconds: 60, max_minutes: 15 }
-                notice: "Logo checks are delivered asynchronously: this call accepts and queues the job and answers 202 right away. Most results are ready in about a minute; under load it can take up to 15 minutes. Your full result is stored under this usage_id and can be fetched at any time with /v1/usage/recover (and confirmed with /v1/usage/confirm) at no extra charge — it also appears in your panel. If the check cannot be completed, the 200 credits are refunded in full automatically."
+                notice: "Logo checks are delivered asynchronously: this call accepts and queues the job and answers 202 right away. Most results are ready in about a minute; under load it can take up to 15 minutes. Your full result is stored under this usage_id and can be fetched at any time with /v1/usage/recover (and confirmed with /v1/usage/confirm) at no extra charge — it also appears in your panel. If the logo source cannot be verified, the result is still delivered — clearly marked source not verified, with the matches listed but no logo comparison performed — and the charge stands. If the check cannot be completed at all, the 200 credits are refunded in full automatically."
                 delivery_info: { status_endpoint: /v1/usage/pending, recover_endpoint: /v1/usage/recover, confirm_endpoint: /v1/usage/confirm, confirm_window_hours: 24, result_retention_days: 7 }
         '400':
           description: Bad input — missing name or logo, an invalid image, or a market without a verified logo source (`market_not_covered`, with `covered_markets`). Never charged.
@@ -1364,6 +1371,18 @@ components:
         unverified:
           type: integer
           description: Matches whose logo side could not be confirmed.
+        source_status:
+          type: string
+          enum: [not_verified]
+          description: |
+            Present only when the logo source could not be verified:
+            the name result was delivered, but no registered logo
+            could be retrieved for comparison (`compared` is 0 and
+            every match is `unverified`). Absent when the comparison
+            ran normally.
+        warning:
+          type: string
+          description: Visible warning text; present together with source_status set to not_verified.
         explanation:
           type: string
         coverage:
