@@ -511,10 +511,20 @@ paths:
         images (visual hash plus the text read inside the logos),
         not a legal ruling.
 
-        This is the slowest call in the catalogue (register images
-        are fetched and read per match): allow up to ~2 minutes.
-        If the check cannot be completed, the 200 credits are fully
-        refunded (502). Price: 200 credits flat — at pack prices
+        **Asynchronous delivery:** this is the slowest call in the
+        catalogue (register images are fetched and read per match),
+        so it does not wait for the comparison. The call charges the
+        200 credits, queues the job and answers **202 Accepted** at
+        once with a `usage_id` and a `job_id`. Most results are
+        ready in about a minute; under load it can take **up to 15
+        minutes**. The full result is stored under the `usage_id`
+        and delivered through the standard delivery protocol: fetch
+        it with `POST /v1/usage/recover` (while the job is still
+        running, recover answers `409 in_progress` — just retry) and
+        confirm it with `POST /v1/usage/confirm`, free of charge; it
+        also appears in your panel. If the check cannot be
+        completed, the 200 credits are refunded in full
+        automatically. Price: 200 credits flat — at pack prices
         roughly €2.00 down to €1.21 per call.
       requestBody:
         required: true
@@ -536,68 +546,62 @@ paths:
                   description: Register to check. Only markets with a verified official logo source are accepted; anything else returns `market_not_covered`.
                 logo:
                   type: string
-                  description: Your logo as a base64 PNG, JPEG or WebP image (a `data:` prefix is accepted), at most about 1 MB. It is compared against the registered logos and never stored beyond the call.
+                  description: Your logo as a base64 PNG, JPEG or WebP image (a `data:` prefix is accepted), at most about 1 MB. It is compared against the registered logos; the image is kept only while the job runs and is deleted the moment it finishes.
             example:
               name: lumara
               country: US
               logo: iVBORw0KGgoAAAANSUhEUgAA…
       responses:
-        '200':
-          description: Verdict, matches with logo comparisons, and the coverage statement
+        '202':
+          description: >-
+            Accepted — the job is queued (asynchronous delivery). The
+            200 credits are charged now and refunded in full
+            automatically if the check cannot be completed. Fetch the
+            full result (the `LogoCheckResult` payload, in the usual
+            envelope) with `POST /v1/usage/recover` under this
+            `usage_id`; while the job runs, recover answers
+            `409 in_progress`.
           content:
             application/json:
               schema:
-                allOf:
-                  - $ref: '#/components/schemas/Envelope'
-                  - type: object
+                type: object
+                properties:
+                  status: { type: string, example: accepted }
+                  delivery: { type: string, example: async }
+                  delivery_status: { type: string, example: in_progress }
+                  usage_id: { type: string, format: uuid }
+                  job_id: { type: string, format: uuid }
+                  endpoint: { type: string, example: trademarks.logo_check }
+                  credits_charged: { type: integer, example: 200 }
+                  balance_after: { type: integer, example: 800 }
+                  latency_ms: { type: integer, example: 320 }
+                  estimated:
+                    type: object
                     properties:
-                      data:
-                        $ref: '#/components/schemas/LogoCheckResult'
+                      typical_seconds: { type: integer, example: 60 }
+                      max_minutes: { type: integer, example: 15 }
+                  notice: { type: string }
+                  delivery_info:
+                    type: object
+                    properties:
+                      status_endpoint: { type: string, example: /v1/usage/pending }
+                      recover_endpoint: { type: string, example: /v1/usage/recover }
+                      confirm_endpoint: { type: string, example: /v1/usage/confirm }
+                      confirm_window_hours: { type: integer, example: 24 }
+                      result_retention_days: { type: integer, example: 7 }
               example:
-                data:
-                  query: lumara
-                  country: US
-                  verdict: conflict
-                  matches:
-                    - name: LUMARA
-                      owner: william F wiedemann
-                      classes: "10"
-                      status: Suspended
-                      country: US
-                      logo_status: compared
-                      similarity: 0.41
-                      similarity_level: low
-                      official_logo_b64: iVBORw0KGgoAAAANSUhEUgAA…
-                      ocr_registered: ":LUMARA"
-                      ocr_yours: "LUMARA"
-                    - name: LUMARA
-                      owner: null
-                      classes: "35"
-                      status: Registered
-                      country: US
-                      logo_status: word_mark_only
-                      similarity: null
-                      similarity_level: null
-                      official_logo_b64: null
-                      ocr_registered: null
-                      ocr_yours: null
-                  total_matches: 8
-                  compared: 1
-                  word_mark_only: 4
-                  unavailable: 0
-                  unverified: 0
-                  explanation: An identical live trademark was found and the registered logos were compared against yours. Review each comparison before using this name and logo.
-                  coverage:
-                    logo_sources_verified: [US, EU]
-                    requested_market: US
-                    note: Official logo images are retrieved and compared only for markets with a verified official logo source (today US and EU). Other markets are not covered yet.
-                  similarity_note: Similarity is an automated estimate from the registered images (visual hash plus text read inside the logos), not a legal ruling. A word-only mark has no registered logo to compare.
+                status: accepted
+                delivery: async
+                delivery_status: in_progress
+                usage_id: 3f8a1c2e-9b4d-4e5f-a6b7-c8d9e0f1a2b3
+                job_id: 8d7c6b5a-4938-4e2f-a1b0-c9d8e7f6a5b4
+                endpoint: trademarks.logo_check
                 credits_charged: 200
                 balance_after: 800
-                latency_ms: 21450
-                usage_id: 3f8a1c2e-9b4d-4e5f-a6b7-c8d9e0f1a2b3
-                delivery_status: pending
-                delivery: { confirm_endpoint: /v1/usage/confirm, recover_endpoint: /v1/usage/recover, confirm_window_hours: 24, result_retention_days: 7 }
+                latency_ms: 320
+                estimated: { typical_seconds: 60, max_minutes: 15 }
+                notice: "Logo checks are delivered asynchronously: this call accepts and queues the job and answers 202 right away. Most results are ready in about a minute; under load it can take up to 15 minutes. Your full result is stored under this usage_id and can be fetched at any time with /v1/usage/recover (and confirmed with /v1/usage/confirm) at no extra charge — it also appears in your panel. If the check cannot be completed, the 200 credits are refunded in full automatically."
+                delivery_info: { status_endpoint: /v1/usage/pending, recover_endpoint: /v1/usage/recover, confirm_endpoint: /v1/usage/confirm, confirm_window_hours: 24, result_retention_days: 7 }
         '400':
           description: Bad input — missing name or logo, an invalid image, or a market without a verified logo source (`market_not_covered`, with `covered_markets`). Never charged.
           content:

@@ -104,7 +104,7 @@ Credits are a wallet, not a subscription — and **paid credits never expire**.
 
 - Simple validations (VAT, IBAN, email): **1 credit** each. SME combined check: **20 credits** (€0.20 at the starter pack).
 - Trademark searches are priced by your monthly volume: **100 credits** for the first 500 calls in a month, **75** up to 2,000, then **50** — roughly €1.00 down to €0.30 per check at pack prices, inside the US$0.50–2.00 band at every main tier.
-- The logo check is **200 credits** flat (the name search is included): roughly €2.00 down to €1.21 per call at pack prices. It is the slowest call in the catalogue — allow up to ~2 minutes — and it is fully refunded if it cannot be completed.
+- The logo check is **200 credits** flat (the name search is included): roughly €2.00 down to €1.21 per call at pack prices. It is delivered **asynchronously**: the call answers `202 Accepted` at once with a `usage_id` — most results are ready in about a minute, and under load it can take up to 15 minutes. Fetch the full result with `POST /v1/usage/recover` (free; `409 in_progress` while it runs) and confirm it with `POST /v1/usage/confirm`; it also appears in your panel. If it cannot be completed, the 200 credits are refunded in full automatically.
 - Optional automatic top-up: your wallet refills itself with the pack size you choose when the balance runs low. Change the size or switch it off any time.
 
 Details: [onomark.com/developers/pricing](https://onomark.com/developers/pricing/)
